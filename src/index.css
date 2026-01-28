@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/src/assets/fonts/Inter-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/src/assets/fonts/Inter-Medium.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/src/assets/fonts/Inter-SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/src/assets/fonts/Inter-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  @apply m-0 bg-[#f3f6fb] text-slate-900;
+}
+
+.material-symbols-outlined {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+.ms-fill {
+  font-variation-settings:
+    'FILL' 1,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+/* Elegant thin horizontal scrollbar (used for sliders) */
+.elegant-scroll-x {
+  scrollbar-width: thin;
+  /* Firefox */
+  scrollbar-color: rgba(15, 23, 42, 0.25) transparent;
+  /* thumb track */
+}
+
+.elegant-scroll-x::-webkit-scrollbar {
+  height: 6px;
+  /* horizontal */
+}
+
+.elegant-scroll-x::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.elegant-scroll-x::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 23, 42, 0.18);
+  border-radius: 9999px;
+}
+
+.elegant-scroll-x:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 23, 42, 0.28);
+}
+
+.support-faq-collapse .ant-collapse-item {
+  @apply bg-slate-50 rounded-xl mb-4 border-none;
+}
+
+.support-faq-collapse .ant-collapse-header {
+  @apply p-6 font-bold text-lg;
+}
+
+.support-faq-collapse .ant-collapse-content-box {
+  @apply px-6 pb-6 text-slate-600;
+}
+
+/* Hero Swiper */
+.hero-swiper .swiper-button-prev,
+.hero-swiper .swiper-button-next {
+  @apply text-white;
+}
+
+.hero-swiper .swiper-button-prev::after,
+.hero-swiper .swiper-button-next::after {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.hero-swiper .swiper-button-prev,
+.hero-swiper .swiper-button-next {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: rgba(17, 20, 24, 0.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.hero-swiper .swiper-button-prev:hover,
+.hero-swiper .swiper-button-next:hover {
+  background: rgba(19, 127, 236, 0.85);
+}
+
+.hero-swiper .swiper-pagination-bullet {
+  @apply bg-white/60 opacity-100;
+}
+
+.hero-swiper .swiper-pagination-bullet-active {
+  @apply bg-primary;
+}
