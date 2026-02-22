@@ -86,6 +86,16 @@ function TheHeader() {
                     >
                         Hỗ trợ
                     </Link>
+                    <Link
+                        to="/blog"
+                        className={
+                            location.pathname.startsWith('/blog')
+                                ? 'text-blue-600 font-semibold'
+                                : 'hover:text-blue-600 transition-colors'
+                        }
+                    >
+                        Tin tức
+                    </Link>
                 </nav>
             </div>
 

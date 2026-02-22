@@ -23,6 +23,8 @@ import AdminOrderManagementPage from '../pages/admin/AdminOrderManagementPage'
 import AdminOrderDetailPage from '../pages/admin/AdminOrderDetailPage'
 import PublicLayout from '../layouts/PublicLayout'
 import AdminLayout from '../layouts/AdminLayout'
+import BlogListPage from '../pages/public/BlogListPage'
+import BlogDetailPage from '../pages/public/BlogDetailPage'
 
 /*
  * Định nghĩa route cấp cao, tách layout public và admin riêng
@@ -51,6 +53,8 @@ export function AppRouter() {
           path="carts/:id/view-order-detail"
           element={<ViewOrderDetailPage />}
         />
+        <Route path="blog" element={<BlogListPage />} />
+        <Route path="blog/:id" element={<BlogDetailPage />} />
         {/* Có thể thêm các trang public khác tại đây */}
       </Route>
       <Route path="/admin" element={<AdminLayout />}>
