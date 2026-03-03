@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button, Input } from 'antd'
 import { MailOutlined, LockOutlined, UserOutlined, PhoneOutlined } from '@ant-design/icons'
+import { API_BASE_URL } from '../../config/env'
 
 /*
- * Trang đăng ký với form thông tin người dùng và đăng ký bằng Google/Apple
+ * Trang đăng ký với form thông tin người dùng – POST /api/Auth/register
  */
 function RegisterPage() {
+  const navigate = useNavigate()
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -14,9 +16,50 @@ function RegisterPage() {
     password: '',
     confirmPassword: '',
   })
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
+    setError('')
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (formData.password !== formData.confirmPassword) {
+      setError('Mật khẩu và xác nhận mật khẩu không trùng khớp.')
+      return
+    }
+    if (!formData.name.trim() || !formData.email.trim() || !formData.password) {
+      setError('Vui lòng điền đầy đủ họ tên, email và mật khẩu.')
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE_URL}/Auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: formData.name.trim(),
+          email: formData.email.trim(),
+          password: formData.password,
+          phoneNumber: formData.phone.trim(),
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        const msg = data.message ?? data.title
+        const errList = Array.isArray(data.errors) ? data.errors[0] : null
+        setError(msg || errList || 'Đăng ký thất bại. Vui lòng thử lại.')
+        return
+      }
+      navigate('/login')
+    } catch {
+      setError('Lỗi kết nối. Vui lòng thử lại sau.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -38,8 +81,14 @@ function RegisterPage() {
             </p>
           </div>
 
+          {error && (
+            <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
           {/* Register Form */}
-          <form className="space-y-6" method="POST">
+          <form className="space-y-6" onSubmit={handleSubmit}>
             {/* Full Name */}
             <div className="space-y-2">
               <label
@@ -159,14 +208,18 @@ function RegisterPage() {
             <Button
               type="primary"
               htmlType="submit"
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-lg font-bold shadow-lg shadow-primary/20 transition-all hover:bg-blue-600"
+              loading={loading}
+              disabled={loading}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-lg font-bold shadow-lg shadow-primary/20 transition-all hover:bg-blue-600 disabled:opacity-70"
               icon={
-                <span className="material-symbols-outlined text-xl">
-                  arrow_forward
-                </span>
+                !loading ? (
+                  <span className="material-symbols-outlined text-xl">
+                    arrow_forward
+                  </span>
+                ) : undefined
               }
             >
-              Tạo tài khoản
+              {loading ? 'Đang xử lý...' : 'Tạo tài khoản'}
             </Button>
           </form>
 

@@ -1,11 +1,47 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Input } from 'antd'
 import { MailOutlined } from '@ant-design/icons'
+import { API_BASE_URL } from '../../config/env'
 
 /*
- * Trang quên mật khẩu với form nhập email để nhận link reset
+ * Trang quên mật khẩu – POST /api/Auth/forgot-password với body { email }
  */
 function ForgotPasswordPage() {
+  const [email, setEmail] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    const trimmed = email.trim()
+    if (!trimmed) {
+      setError('Vui lòng nhập địa chỉ email.')
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE_URL}/Auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmed }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.message ?? data.title ?? 'Gửi yêu cầu thất bại. Vui lòng thử lại.')
+        return
+      }
+      setSuccess('Chúng tôi đã gửi link đặt lại mật khẩu đến email của bạn. Vui lòng kiểm tra hộp thư.')
+    } catch {
+      setError('Lỗi kết nối. Vui lòng thử lại sau.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
       {/* Header */}
@@ -62,7 +98,17 @@ function ForgotPasswordPage() {
           </div>
 
           {/* Form Section */}
-          <div className="flex flex-col gap-6">
+          <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
+            {error && (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {error}
+              </div>
+            )}
+            {success && (
+              <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+                {success}
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               <label className="flex w-full flex-col">
                 <p className="pb-2 text-sm font-semibold leading-normal text-gray-900">
@@ -73,6 +119,9 @@ function ForgotPasswordPage() {
                   <Input
                     type="email"
                     placeholder="name@example.com"
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); setError(''); setSuccess('') }}
+                    disabled={loading}
                     className="h-14 rounded-lg border border-gray-200 bg-white pl-12 pr-4 text-base font-normal leading-normal transition-all focus:ring-2 focus:ring-primary/50"
                   />
                 </div>
@@ -81,9 +130,12 @@ function ForgotPasswordPage() {
 
             <Button
               type="primary"
-              className="flex h-14 w-full items-center justify-center rounded-lg bg-primary text-base font-bold shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90"
+              htmlType="submit"
+              loading={loading}
+              disabled={loading}
+              className="flex h-14 w-full items-center justify-center rounded-lg bg-primary text-base font-bold shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90 disabled:opacity-70"
             >
-              <span className="truncate">Gửi liên kết đặt lại</span>
+              <span className="truncate">{loading ? 'Đang gửi...' : 'Gửi liên kết đặt lại'}</span>
             </Button>
 
             {/* Back to login link */}
@@ -98,7 +150,7 @@ function ForgotPasswordPage() {
                 Quay lại đăng nhập
               </Link>
             </div>
-          </div>
+          </form>
 
           {/* Help Text */}
           <div className="mt-12 border-t border-gray-100 pt-8 text-center">
@@ -118,7 +170,7 @@ function ForgotPasswordPage() {
 
       {/* Footer */}
       <footer className="py-10 text-center text-sm text-gray-400">
-        <p>© 2024 ElectroHome. Mọi quyền được bảo lưu.</p>
+        <p>© 2026 ElectroHome. Mọi quyền được bảo lưu.</p>
       </footer>
     </div>
   )

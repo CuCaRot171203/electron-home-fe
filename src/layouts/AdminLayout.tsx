@@ -11,6 +11,7 @@ import {
   BellOutlined,
   LogoutOutlined,
   AppstoreOutlined,
+  FileTextOutlined,
 } from '@ant-design/icons'
 
 const { Sider, Header, Content } = Layout
@@ -22,7 +23,8 @@ function AdminLayout() {
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(false)
 
-  const isActive = (path: string) => location.pathname === path
+  const isActive = (path: string) =>
+    location.pathname === path || (path === '/admin/blog' && location.pathname.startsWith('/admin/blog'))
 
   const mainMenuItems = [
     {
@@ -55,20 +57,11 @@ function AdminLayout() {
       icon: <UserOutlined />,
       path: '/admin/customers',
     },
-  ]
-
-  const inventoryMenuItems = [
     {
-      key: '/admin/stock',
-      label: 'Mức tồn kho',
-      icon: <InboxOutlined />,
-      path: '/admin/stock',
-    },
-    {
-      key: '/admin/analytics',
-      label: 'Phân tích',
-      icon: <DashboardOutlined />,
-      path: '/admin/analytics',
+      key: '/admin/blog',
+      label: 'Tin tức',
+      icon: <FileTextOutlined />,
+      path: '/admin/blog',
     },
   ]
 
@@ -125,30 +118,6 @@ function AdminLayout() {
             </p>
             <div className="space-y-1">
               {mainMenuItems.map((item) => (
-                <Link
-                  key={item.key}
-                  to={item.path}
-                  className={`flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all ${isActive(item.path)
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-slate-500 hover:bg-slate-50 group'
-                    }`}
-                >
-                  <span className="text-xl">{item.icon}</span>
-                  {!collapsed && (
-                    <span className="font-medium">{item.label}</span>
-                  )}
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* Inventory Management */}
-          <div className="pb-4">
-            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Quản lý kho
-            </p>
-            <div className="space-y-1">
-              {inventoryMenuItems.map((item) => (
                 <Link
                   key={item.key}
                   to={item.path}

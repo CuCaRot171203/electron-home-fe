@@ -1,10 +1,73 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Button, Table, Tag, Select, Input, Avatar, Image } from 'antd'
+import { Button, Table, Tag, Select, Input, Avatar, Image, Spin } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { PrinterOutlined, ArrowLeftOutlined } from '@ant-design/icons'
+import { API_BASE_URL } from '../../config/env'
+import defaultProductImage from '../../assets/images/PRODUCT.jpg'
 
 const { TextArea } = Input
+const TOKEN_KEY = 'auth_token'
+
+interface OrderDetailProduct {
+  key: string
+  name: string
+  sku: string
+  image: string
+  price: number
+  quantity: number
+  total: number
+}
+
+interface OrderDetailData {
+  orderId: string
+  orderDate: string
+  channel: string
+  customer: {
+    name: string
+    email: string
+    phone: string
+    avatar: string
+    shippingAddress: string
+  }
+  products: OrderDetailProduct[]
+  payment: {
+    method: string
+    transactionId: string
+    status: string
+  }
+  summary: {
+    subtotal: number
+    shipping: number
+    tax: number
+    total: number
+  }
+}
+
+const defaultOrderData: OrderDetailData = {
+  orderId: '-',
+  orderDate: '-',
+  channel: 'Cửa hàng trực tuyến',
+  customer: {
+    name: '-',
+    email: '-',
+    phone: '-',
+    avatar: '?',
+    shippingAddress: '-',
+  },
+  products: [],
+  payment: {
+    method: '-',
+    transactionId: '-',
+    status: 'pending',
+  },
+  summary: {
+    subtotal: 0,
+    shipping: 0,
+    tax: 0,
+    total: 0,
+  },
+}
 
 /*
  * Trang chi tiết đơn hàng cho admin với timeline, thông tin đơn hàng và sản phẩm
@@ -13,6 +76,9 @@ function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>()
   const [orderStatus, setOrderStatus] = useState('processing')
   const [internalNote, setInternalNote] = useState('')
+  const [orderData, setOrderData] = useState<OrderDetailData>(defaultOrderData)
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState('')
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('vi-VN', {
@@ -21,64 +87,116 @@ function AdminOrderDetailPage() {
     }).format(price)
   }
 
-  // Mock order data - trong thực tế sẽ fetch từ API dựa trên id
-  const orderData = {
-    orderId: `ORD-${id}`,
-    orderDate: '12 tháng 10, 2023, 10:30',
-    channel: 'Cửa hàng trực tuyến',
-    customer: {
-      name: 'Nguyễn Văn An',
-      email: 'nguyenvanan@example.com',
-      phone: '+84 (555) 012-3456',
-      avatar: 'NV',
-      shippingAddress: `842 Đường Thương Mại,
-Quận Trung Tâm, Suite 400
-Hà Nội, 100000, Việt Nam`,
-    },
-    products: [
-      {
-        key: '1',
-        name: 'Đèn sạc LED 20W đa năng (Rạng Đông)',
-        sku: 'LED-RD-20W',
-        image:
-          'https://bandodien.com/images/stories/virtuemart/product/RD%20RL-22.LED-rang-dong-den-led-cam-ung.png',
-        price: 299000,
-        quantity: 1,
-        total: 299000,
-      },
-      {
-        key: '2',
-        name: 'Ổ cắm điện 3 lỗ kèm công tắc (COMET)',
-        sku: 'OC-COM-4L-USB',
-        image:
-          'https://cdn.tgdd.vn/Products/Images/346/222420/o-cam-dien-2usb-4-lo-3m-comet-ces4223-1-300x300.jpg',
-        price: 69000,
-        quantity: 2,
-        total: 138000,
-      },
-      {
-        key: '3',
-        name: 'Ấm siêu tốc inox 1.8L (SUNHOUSE)',
-        sku: 'AM-SH-18L',
-        image:
-          'https://cdn11.dienmaycholon.vn/filewebdmclnew/DMCL21/Picture/Apro/Apro_product_33439/am-sieu-toc-inox-2-lop-sunhouse-shd1355-18-lit-main-324633.png',
-        price: 249000,
-        quantity: 1,
-        total: 249000,
-      },
-    ],
-    payment: {
-      method: 'Thanh toán qua QR Code',
-      transactionId: 'TXN_QR_882190',
-      status: 'paid',
-    },
-    summary: {
-      subtotal: 686000,
-      shipping: 0,
-      tax: 0,
-      total: 686000,
-    },
+  const formatDate = (dateStr: string) => {
+    if (!dateStr || dateStr === '-') return dateStr
+    try {
+      return new Date(dateStr).toLocaleString('vi-VN', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    } catch {
+      return dateStr
+    }
   }
+
+  const fetchOrderDetail = useCallback(async () => {
+    if (!id) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setFetchError('')
+    const token = localStorage.getItem(TOKEN_KEY)
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/orders/${id}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setFetchError('Không tải được chi tiết đơn hàng.')
+        setOrderData({ ...defaultOrderData, orderId: `ORD-${id}` })
+        return
+      }
+      const raw = data as Record<string, unknown>
+      const orderCode = (raw.orderCode ?? raw.orderId ?? `ORD-${id}`) as string
+      const createdAt = (raw.createdAt ?? raw.orderDate ?? '') as string
+      const customerRaw = (raw.customer ?? raw) as Record<string, unknown>
+      const customerName = (customerRaw.customerName ?? customerRaw.fullName ?? raw.customerName ?? raw.fullName ?? '-') as string
+      const email = (customerRaw.email ?? raw.email ?? '-') as string
+      const phone = (customerRaw.phone ?? raw.phone ?? '-') as string
+      const address = (customerRaw.shippingAddress ?? customerRaw.address ?? raw.shippingAddress ?? raw.address ?? '-') as string
+      const items = (raw.orderItems ?? raw.items ?? raw.products ?? raw.details ?? []) as Array<Record<string, unknown>>
+      const products: OrderDetailProduct[] = Array.isArray(items)
+        ? items.map((item, idx) => {
+            const name = (item.productName ?? item.name ?? item.title ?? '-') as string
+            const price = Number(item.price ?? item.unitPrice ?? 0)
+            const qty = Number(item.quantity ?? item.qty ?? 1)
+            const lineTotal = Number(item.total ?? item.lineTotal ?? item.subtotal)
+            return {
+              key: String(item.id ?? idx),
+              name,
+              sku: (item.sku ?? item.productCode ?? '-') as string,
+              image: (item.imageUrl ?? item.image ?? '') as string,
+              price,
+              quantity: qty,
+              total: lineTotal > 0 ? lineTotal : price * qty,
+            }
+          })
+        : []
+      const subtotal = Number(raw.subtotal ?? raw.totalAmount) || products.reduce((s, p) => s + p.total, 0)
+      const shipping = Number(raw.shipping ?? raw.shippingFee ?? 0)
+      const tax = Number(raw.tax ?? 0)
+      const total = Number(raw.total ?? raw.totalAmount ?? subtotal + shipping + tax)
+      setOrderData({
+        orderId: orderCode,
+        orderDate: formatDate(createdAt),
+        channel: (raw.channel ?? 'Cửa hàng trực tuyến') as string,
+        customer: {
+          name: customerName,
+          email,
+          phone,
+          avatar: customerName.slice(0, 2).toUpperCase().replace(/[^A-ZÀ-Ỹ]/g, '') || '?',
+          shippingAddress: typeof address === 'string' ? address : '-',
+        },
+        products,
+        payment: {
+          method: (raw.paymentMethod ?? (raw.payment as Record<string, unknown>)?.method ?? 'Thanh toán khi nhận hàng') as string,
+          transactionId: (raw.transactionId ?? (raw.payment as Record<string, unknown>)?.transactionId ?? '-') as string,
+          status: (raw.paymentStatus ?? (raw.payment as Record<string, unknown>)?.status ?? 'pending') as string,
+        },
+        summary: { subtotal, shipping, tax, total },
+      })
+      const apiStatus = (raw.orderStatus ?? raw.status ?? '') as string
+      if (apiStatus) {
+        const statusMap: Record<string, string> = {
+          confirmed: 'processing',
+          prepared: 'processing',
+          in_transit: 'shipped',
+          delivered: 'delivered',
+          payment_completed: 'delivered',
+          failed: 'cancelled',
+          cancelled: 'cancelled',
+        }
+        setOrderStatus(statusMap[apiStatus] ?? 'processing')
+      }
+    } catch {
+      setFetchError('Lỗi kết nối. Vui lòng thử lại.')
+      setOrderData({ ...defaultOrderData, orderId: `ORD-${id}` })
+    } finally {
+      setLoading(false)
+    }
+  }, [id])
+
+  useEffect(() => {
+    fetchOrderDetail()
+  }, [fetchOrderDetail])
 
   const timelineSteps = [
     {
@@ -111,7 +229,7 @@ Hà Nội, 100000, Việt Nam`,
     },
   ]
 
-  const productColumns: ColumnsType<typeof orderData.products[0]> = [
+  const productColumns: ColumnsType<OrderDetailProduct> = [
     {
       title: 'Sản phẩm',
       dataIndex: 'name',
@@ -120,7 +238,7 @@ Hà Nội, 100000, Việt Nam`,
         <div className="flex items-center gap-3">
           <div className="size-10 rounded bg-slate-100 overflow-hidden">
             <Image
-              src={record.image}
+              src={record.image || defaultProductImage}
               alt={name}
               className="w-full h-full object-cover"
               preview={false}
@@ -158,6 +276,14 @@ Hà Nội, 100000, Việt Nam`,
     },
   ]
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[320px]">
+        <Spin size="large" tip="Đang tải chi tiết đơn hàng..." />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       {/* Back Link */}
@@ -170,6 +296,12 @@ Hà Nội, 100000, Việt Nam`,
           <span className="text-sm font-medium">Quay lại đơn hàng</span>
         </Link>
       </div>
+
+      {fetchError && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 text-sm">
+          {fetchError}
+        </div>
+      )}
 
       {/* Header */}
       <div className="flex items-center justify-between">

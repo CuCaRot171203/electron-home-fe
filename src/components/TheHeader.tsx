@@ -109,11 +109,9 @@ function TheHeader() {
                     />
                 </div>
                 <div className="flex items-center gap-2 lg:gap-3">
-                    <Button
-                        type="text"
-                        icon={<ShoppingCartOutlined />}
-                        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f0f2f4] text-slate-700"
-                    />
+                    <Link to="/carts/1" className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f0f2f4] text-slate-700 hover:text-slate-900">
+                        <ShoppingCartOutlined className="text-xl" />
+                    </Link>
                     <Dropdown
                         menu={{ items: userMenuItems }}
                         placement="bottomRight"
