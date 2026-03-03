@@ -1,186 +1,130 @@
-import { useState } from 'react'
-import { Checkbox, Radio, Select, Slider } from 'antd'
+import { useState, useEffect, useCallback } from 'react'
+import { Checkbox, Input, Select, Slider } from 'antd'
 import { Link } from 'react-router-dom'
+import { API_BASE_URL } from '../../config/env'
+
+interface ProductApi {
+  id: number
+  name: string
+  price: number
+  label: string | null
+  stockQuantity: number
+  imageUrl: string
+  description: string | null
+  isDeleted: boolean
+  categoryId: number
+  categoryName: string
+}
+
+interface CategoryOption {
+  id: number
+  name: string
+}
+
+interface ProductDisplay {
+  id: number
+  brand: string
+  name: string
+  price: string
+  oldPrice?: string
+  rating?: number
+  reviews?: number
+  badge: { text: string; color: string } | null
+  slug: string
+  image: string
+}
+
+const LABEL_COLORS: Record<string, string> = {
+  'Bán chạy': 'bg-primary',
+  'Hot': 'bg-purple-500',
+  'Mới': 'bg-primary',
+  'Giá tốt': 'bg-accent-orange',
+  'Popular': 'bg-accent-orange',
+}
+
+function formatPrice(value: number) {
+  return new Intl.NumberFormat('vi-VN').format(value)
+}
+
+function mapProduct(p: ProductApi): ProductDisplay {
+  const badge = p.label
+    ? { text: p.label, color: LABEL_COLORS[p.label] ?? 'bg-primary' }
+    : null
+  return {
+    id: p.id,
+    brand: p.categoryName ?? '',
+    name: p.name ?? '-',
+    price: formatPrice(p.price),
+    badge,
+    slug: String(p.id),
+    image: p.imageUrl || '',
+  }
+}
 
 /*
- * Trang danh sách sản phẩm với filters sidebar, sort và pagination
+ * Trang danh sách sản phẩm với filters sidebar, sort và pagination – fetch từ GET /api/Products
  */
 function AllProducts() {
-  const [priceRange, setPriceRange] = useState([200, 2500])
+  const [products, setProducts] = useState<ProductDisplay[]>([])
+  const [categories, setCategories] = useState<CategoryOption[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [priceRange, setPriceRange] = useState([0, 5000])
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
-
-  const categoryOptions = [
-    'Đèn sạc LED',
-    'Ổ cắm - phích cắm',
-    'Quạt',
-    'Ấm siêu tốc',
-    'Đèn bàn/Đèn học/Đọc sách',
-    'Đèn ngủ',
-    'Đèn pin sạc',
-    'Đèn diệt khuẩn',
-    'Đèn sưởi',
-    'Vợt muỗi',
-    'Tủ điện',
-    'Bàn ủi',
-  ]
-
-  const brandOptions = [
-    'Rạng Đông',
-    'COMET',
-    'SUNHOUSE',
-    'Schneider',
-    'Xiaomi',
-    'LED Mart',
-    'Panasonic',
-  ]
-
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([
-    'Đèn sạc LED',
-    'Ổ cắm - phích cắm',
-  ])
-  const [selectedBrands, setSelectedBrands] = useState<string[]>([])
-  const [ratingFilter, setRatingFilter] = useState<number>(4)
+  const [categoryId, setCategoryId] = useState<number | ''>('')
+  const [search, setSearch] = useState('')
+  const [searchApplied, setSearchApplied] = useState('')
+  const [labelFilter, setLabelFilter] = useState<string>('')
   const [isCategoryOpen, setIsCategoryOpen] = useState(true)
-  const [isBrandOpen, setIsBrandOpen] = useState(true)
 
-  const products = [
-    {
-      id: 1,
-      brand: 'Rạng Đông',
-      name: 'Đèn sạc LED cảm ứng 20W đa năng',
-      price: '299.000',
-      oldPrice: '399.000',
-      rating: 4.5,
-      reviews: 48,
-      badge: { text: 'Giảm 25%', color: 'bg-accent-red' },
-      slug: 'den-sac-led',
-      image:
-        'https://bandodien.com/images/stories/virtuemart/product/RD%20RL-22.LED-rang-dong-den-led-cam-ung.png',
-    },
-    {
-      id: 2,
-      brand: 'SUNHOUSE',
-      name: 'Ấm siêu tốc inox 1.8L SHD1355',
-      price: '249.000',
-      oldPrice: '329.000',
-      rating: 5,
-      reviews: 112,
-      badge: { text: 'Bán chạy', color: 'bg-primary' },
-      image:
-        'https://cdn11.dienmaycholon.vn/filewebdmclnew/DMCL21/Picture/Apro/Apro_product_33439/am-sieu-toc-inox-2-lop-sunhouse-shd1355-18-lit-main-324633.png',
-    },
-    {
-      id: 3,
-      brand: 'COMET',
-      name: 'Ổ cắm điện 4 lỗ + 2 cổng USB (3m)',
-      price: '69.000',
-      oldPrice: '89.000',
-      rating: 4.5,
-      reviews: 29,
-      badge: { text: 'Giá tốt', color: 'bg-accent-orange' },
-      image:
-        'https://cdn.tgdd.vn/Products/Images/346/222420/o-cam-dien-2usb-4-lo-3m-comet-ces4223-1-300x300.jpg',
-    },
-    {
-      id: 4,
-      brand: 'Xiaomi',
-      name: 'Vợt muỗi kiêm đèn bắt muỗi',
-      price: '159.000',
-      oldPrice: '189.000',
-      rating: 4.8,
-      reviews: 512,
-      badge: { text: 'Có hạn', color: 'bg-accent-red' },
-      image:
-        'https://tongkhoxiaomi.com/wp-content/images/2-6.jpg',
-    },
-    {
-      id: 5,
-      brand: 'Rạng Đông',
-      name: 'Đèn ngủ cảm biến ánh sáng DN02',
-      price: '119.000',
-      rating: 4.6,
-      reviews: 267,
-      badge: { text: 'Hot', color: 'bg-purple-500' },
-      image:
-        'https://rangdong.com.vn/uploads/product/Den-LED/Den-ngu/DN02_LS-65x65-0.3W/dn-ls-65x65-0-3w-1.jpg',
-    },
-    {
-      id: 6,
-      brand: 'COMET',
-      name: 'Đèn pin sạc siêu sáng CRT344',
-      price: '89.000',
-      oldPrice: '119.000',
-      rating: 4.7,
-      reviews: 341,
-      badge: { text: 'Mới', color: 'bg-primary' },
-      image:
-        'https://stacom.vn/wp-content/uploads/2022/04/CRT344.jpg',
-    },
-    {
-      id: 7,
-      brand: 'SUNHOUSE',
-      name: 'Đèn sưởi nhà tắm 2 bóng SHD3802',
-      price: '499.000',
-      rating: 4.4,
-      reviews: 98,
-      badge: { text: 'Giá tốt', color: 'bg-accent-red' },
-      image:
-        'https://densuoinhatamtot.com/wp-content/uploads/2015/09/den-suoi-nha-tam-sunhouse-shd3802-densuoinhatamtot.com_.jpg',
-    },
-    {
-      id: 8,
-      brand: 'Schneider',
-      name: 'Tủ điện nhựa âm tường cửa mờ',
-      price: '459.000',
-      rating: 4.6,
-      reviews: 189,
-      badge: { text: 'Popular', color: 'bg-accent-orange' },
-      image:
-        'https://www.nguphuc.com.vn/Data/images/product/Tu%20dien%20-%20Thang%20mang%20cap/tu-dien-nhua-am-tuong-cua-mo-schneider1.png',
-    },
-    {
-      id: 9,
-      brand: 'LED Mart',
-      name: 'Bóng đèn UV diệt khuẩn (mini)',
-      price: '329.000',
-      rating: 4.3,
-      reviews: 234,
-      badge: { text: 'Premium', color: 'bg-primary' },
-      image:
-        'https://ledmart.vn/upload/images/anh/bong-den-tia-cuc-tim-uv-diet-khuan-1.jpg',
-    },
-    {
-      id: 10,
-      brand: 'AVA',
-      name: 'Bàn ủi hơi nước 1600W',
-      price: '399.000',
-      rating: 4.2,
-      reviews: 156,
-      badge: { text: 'Top Rated', color: 'bg-blue-500' },
-      image: 'https://cdn.tgdd.vn/Products/Images/1988/252732/AVA%20SW401-0-600x600.jpg',
-    },
-    {
-      id: 11,
-      brand: 'Panasonic',
-      name: 'Quạt cầm tay mini sạc USB',
-      price: '129.000',
-      rating: 4.5,
-      reviews: 428,
-      badge: { text: 'Bán chạy', color: 'bg-green-500' },
-      image: 'https://down-vn.img.susercontent.com/file/vn-11134207-7qukw-lhedw3p3b46rec',
-    },
-    {
-      id: 12,
-      brand: 'Rạng Đông',
-      name: 'Đèn bàn chống cận LED',
-      price: '249.000',
-      rating: 4.7,
-      reviews: 312,
-      badge: { text: 'Mới', color: 'bg-primary' },
-      image: 'https://cdn.gumic.vn/storage/gumicvn/58458/4od39taq.jpg',
-      slug: 'den-ban-led',
-    },
-  ]
+  const fetchCategories = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/Categories`)
+      const data = await res.json().catch(() => [])
+      if (res.ok && Array.isArray(data)) {
+        setCategories(data.filter((c: { isDeleted?: boolean }) => !c.isDeleted).map((c: { id: number; name: string }) => ({ id: c.id, name: c.name })))
+      }
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  const fetchProducts = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    const params = new URLSearchParams()
+    if (categoryId !== '') params.set('categoryId', String(categoryId))
+    if (searchApplied.trim()) params.set('search', searchApplied.trim())
+    if (priceRange[0] > 0) params.set('minPrice', String(priceRange[0] * 1000))
+    if (priceRange[1] < 5000) params.set('maxPrice', String(priceRange[1] * 1000))
+    if (labelFilter) params.set('label', labelFilter)
+    const query = params.toString()
+    const url = `${API_BASE_URL}/Products${query ? `?${query}` : ''}`
+    try {
+      const res = await fetch(url)
+      const data = await res.json().catch(() => [])
+      if (!res.ok) {
+        setError('Không tải được danh sách sản phẩm.')
+        setProducts([])
+        return
+      }
+      const list = Array.isArray(data) ? data : []
+      setProducts(list.filter((p: ProductApi) => !p.isDeleted).map(mapProduct))
+    } catch {
+      setError('Lỗi kết nối. Vui lòng thử lại.')
+      setProducts([])
+    } finally {
+      setLoading(false)
+    }
+  }, [categoryId, searchApplied, priceRange, labelFilter])
+
+  useEffect(() => {
+    fetchCategories()
+  }, [fetchCategories])
+
+  useEffect(() => {
+    fetchProducts()
+  }, [fetchProducts])
 
   const renderStars = (rating: number) => {
     const fullStars = Math.floor(rating)
@@ -218,6 +162,12 @@ function AllProducts() {
         </span>
       </nav>
 
+      {error && (
+        <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 text-sm">
+          {error}
+        </div>
+      )}
+
       <div className="flex flex-col gap-8 lg:flex-row">
         {/* Sidebar Filters */}
         <aside className="w-full shrink-0 lg:w-64">
@@ -228,13 +178,36 @@ function AllProducts() {
                 type="button"
                 className="text-xs font-semibold text-primary"
                 onClick={() => {
-                  setPriceRange([200, 2500])
-                  setSelectedCategories(['Đèn sạc LED', 'Ổ cắm - phích cắm'])
-                  setSelectedBrands([])
-                  setRatingFilter(4)
+                  setPriceRange([0, 5000])
+                  setCategoryId('')
+                  setSearch('')
+                  setSearchApplied('')
+                  setLabelFilter('')
                 }}
               >
                 Đặt lại
+              </button>
+            </div>
+
+            {/* Search */}
+            <div className="mb-6">
+              <h4 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-400">
+                Tìm kiếm
+              </h4>
+              <Input
+                placeholder="Tên sản phẩm..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onPressEnter={() => setSearchApplied(search)}
+                allowClear
+                className="rounded-lg"
+              />
+              <button
+                type="button"
+                className="mt-2 w-full rounded-lg bg-primary py-2 text-sm font-semibold text-white hover:bg-blue-600"
+                onClick={() => setSearchApplied(search)}
+              >
+                Áp dụng
               </button>
             </div>
 
@@ -257,19 +230,19 @@ function AllProducts() {
               </button>
               {isCategoryOpen && (
                 <div className="mt-2 flex max-h-56 flex-col gap-3 overflow-y-auto pr-1">
-                  {categoryOptions.map((cat) => (
+                  <Checkbox
+                    checked={categoryId === ''}
+                    onChange={() => setCategoryId('')}
+                  >
+                    Tất cả danh mục
+                  </Checkbox>
+                  {categories.map((cat) => (
                     <Checkbox
-                      key={cat}
-                      checked={selectedCategories.includes(cat)}
-                      onChange={() => {
-                        setSelectedCategories((prev) =>
-                          prev.includes(cat)
-                            ? prev.filter((c) => c !== cat)
-                            : [...prev, cat],
-                        )
-                      }}
+                      key={cat.id}
+                      checked={categoryId === cat.id}
+                      onChange={() => setCategoryId(categoryId === cat.id ? '' : cat.id)}
                     >
-                      {cat}
+                      {cat.name}
                     </Checkbox>
                   ))}
                 </div>
@@ -279,7 +252,7 @@ function AllProducts() {
             {/* Price Range */}
             <div className="mb-8">
               <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-slate-400">
-                Khoảng giá
+                Khoảng giá (nghìn VNĐ)
               </h4>
               <div className="flex flex-col gap-4">
                 <Slider
@@ -294,7 +267,7 @@ function AllProducts() {
                   <input
                     className="h-9 w-full rounded border-none bg-[#f0f2f4] text-center text-xs"
                     type="text"
-                    value={`${priceRange[0] * 1000} VNĐ`}
+                    value={`${formatPrice(priceRange[0] * 1000)} VNĐ`}
                     readOnly
                     aria-label="Giá tối thiểu"
                   />
@@ -302,7 +275,7 @@ function AllProducts() {
                   <input
                     className="h-9 w-full rounded border-none bg-[#f0f2f4] text-center text-xs"
                     type="text"
-                    value={`${priceRange[1] * 1000} VNĐ`}
+                    value={`${formatPrice(priceRange[1] * 1000)} VNĐ`}
                     readOnly
                     aria-label="Giá tối đa"
                   />
@@ -310,79 +283,25 @@ function AllProducts() {
               </div>
             </div>
 
-            {/* Brand */}
+            {/* Label */}
             <div className="mb-8">
-              <button
-                type="button"
-                className="mb-2 flex w-full items-center justify-between text-left"
-                onClick={() => setIsBrandOpen((prev) => !prev)}
-              >
-                <h4 className="text-sm font-bold uppercase tracking-wider text-slate-400">
-                  Thương hiệu
-                </h4>
-                <span
-                  className={`material-symbols-outlined text-sm text-slate-500 transition-transform ${isBrandOpen ? 'rotate-180' : ''
-                    }`}
-                >
-                  expand_more
-                </span>
-              </button>
-              {isBrandOpen && (
-                <div className="mt-2 flex flex-col gap-3">
-                  {brandOptions.map((brand) => (
-                    <Checkbox
-                      key={brand}
-                      checked={selectedBrands.includes(brand)}
-                      onChange={() => {
-                        setSelectedBrands((prev) =>
-                          prev.includes(brand)
-                            ? prev.filter((b) => b !== brand)
-                            : [...prev, brand],
-                        )
-                      }}
-                    >
-                      {brand}
-                    </Checkbox>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Rating */}
-            <div>
-              <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-slate-400">
-                Đánh giá
+              <h4 className="mb-2 text-sm font-bold uppercase tracking-wider text-slate-400">
+                Nhãn
               </h4>
-              <div className="flex flex-col gap-3">
-                <Radio.Group
-                  name="rating"
-                  value={ratingFilter}
-                  onChange={(e) => setRatingFilter(e.target.value)}
-                >
-                  <Radio value={4}>
-                    <div className="ml-2 flex items-center text-yellow-400">
-                      {[...Array(4)].map((_, i) => (
-                        <span
-                          key={i}
-                          className="material-symbols-outlined text-base"
-                          style={{ fontVariationSettings: "'FILL' 1" }}
-                        >
-                          star
-                        </span>
-                      ))}
-                      <span
-                        className="material-symbols-outlined text-base"
-                        style={{ fontVariationSettings: "'FILL' 0" }}
-                      >
-                        star
-                      </span>
-                      <span className="ml-1 text-xs text-slate-500">
-                        từ 4 sao trở lên
-                      </span>
-                    </div>
-                  </Radio>
-                </Radio.Group>
-              </div>
+              <Select
+                value={labelFilter || undefined}
+                placeholder="Tất cả nhãn"
+                allowClear
+                onChange={(v) => setLabelFilter(v ?? '')}
+                className="w-full rounded-lg"
+                options={[
+                  { value: 'Bán chạy', label: 'Bán chạy' },
+                  { value: 'Hot', label: 'Hot' },
+                  { value: 'Mới', label: 'Mới' },
+                  { value: 'Giá tốt', label: 'Giá tốt' },
+                  { value: 'Popular', label: 'Popular' },
+                ]}
+              />
             </div>
           </div>
         </aside>
@@ -396,7 +315,7 @@ function AllProducts() {
                 Điện dân dụng chính hãng
               </h1>
               <p className="text-sm text-slate-500">
-                Hiển thị 1-12 trong tổng số 48 sản phẩm
+                {loading ? 'Đang tải...' : `Hiển thị ${products.length} sản phẩm`}
               </p>
             </div>
             <div className="flex items-center gap-4">
@@ -439,7 +358,11 @@ function AllProducts() {
           </div>
 
           {/* Product Grid/List */}
-          {viewMode === 'grid' ? (
+          {loading ? (
+            <div className="flex min-h-[200px] items-center justify-center text-slate-500">
+              Đang tải sản phẩm...
+            </div>
+          ) : viewMode === 'grid' ? (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {products.map((product) => (
                 <div
@@ -454,21 +377,13 @@ function AllProducts() {
                         {product.badge.text}
                       </div>
                     )}
-                    {product.slug ? (
-                      <Link to={`/products/${product.slug}`}>
-                        <img
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          src={product.image}
-                          alt={product.name}
-                        />
-                      </Link>
-                    ) : (
+                    <Link to={`/products/${product.slug}`}>
                       <img
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         src={product.image}
                         alt={product.name}
                       />
-                    )}
+                    </Link>
                     <button className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-slate-800 backdrop-blur transition-colors hover:text-primary">
                       <span className="material-symbols-outlined text-xl">
                         favorite
@@ -476,26 +391,26 @@ function AllProducts() {
                     </button>
                   </div>
                   <div className="p-4">
-                    <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                      {product.brand}
-                    </p>
-                    {product.slug ? (
-                      <Link to={`/products/${product.slug}`}>
-                        <h3 className="mb-2 line-clamp-1 text-base font-bold hover:text-primary transition-colors">
-                          {product.name}
-                        </h3>
-                      </Link>
-                    ) : (
-                      <h3 className="mb-2 line-clamp-1 text-base font-bold">
+                    {product.brand && (
+                      <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        {product.brand}
+                      </p>
+                    )}
+                    <Link to={`/products/${product.slug}`}>
+                      <h3 className="mb-2 line-clamp-1 text-base font-bold hover:text-primary transition-colors">
                         {product.name}
                       </h3>
+                    </Link>
+                    {product.rating != null && (
+                      <div className="mb-3 flex items-center gap-1">
+                        {renderStars(product.rating)}
+                        {product.reviews != null && (
+                          <span className="text-[10px] text-slate-400">
+                            ({product.reviews})
+                          </span>
+                        )}
+                      </div>
                     )}
-                    <div className="mb-3 flex items-center gap-1">
-                      {renderStars(product.rating)}
-                      <span className="text-[10px] text-slate-400">
-                        ({product.reviews})
-                      </span>
-                    </div>
                     <div className="flex items-center justify-between">
                       <div className="flex flex-col">
                         <span className="text-lg font-black text-primary">
@@ -532,21 +447,13 @@ function AllProducts() {
                         {product.badge.text}
                       </div>
                     )}
-                    {product.slug ? (
-                      <Link to={`/products/${product.slug}`}>
-                        <img
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          src={product.image}
-                          alt={product.name}
-                        />
-                      </Link>
-                    ) : (
+                    <Link to={`/products/${product.slug}`}>
                       <img
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         src={product.image}
                         alt={product.name}
                       />
-                    )}
+                    </Link>
                     <button className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-slate-800 backdrop-blur transition-colors hover:text-primary">
                       <span className="material-symbols-outlined text-xl">
                         favorite
@@ -555,26 +462,26 @@ function AllProducts() {
                   </div>
                   <div className="flex flex-1 flex-col justify-between">
                     <div>
-                      <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                        {product.brand}
-                      </p>
-                      {product.slug ? (
-                        <Link to={`/products/${product.slug}`}>
-                          <h3 className="mb-2 text-lg font-bold hover:text-primary transition-colors">
-                            {product.name}
-                          </h3>
-                        </Link>
-                      ) : (
-                        <h3 className="mb-2 text-lg font-bold">
+                      {product.brand && (
+                        <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                          {product.brand}
+                        </p>
+                      )}
+                      <Link to={`/products/${product.slug}`}>
+                        <h3 className="mb-2 text-lg font-bold hover:text-primary transition-colors">
                           {product.name}
                         </h3>
+                      </Link>
+                      {product.rating != null && (
+                        <div className="mb-3 flex items-center gap-1">
+                          {renderStars(product.rating)}
+                          {product.reviews != null && (
+                            <span className="text-xs text-slate-400">
+                              ({product.reviews} đánh giá)
+                            </span>
+                          )}
+                        </div>
                       )}
-                      <div className="mb-3 flex items-center gap-1">
-                        {renderStars(product.rating)}
-                        <span className="text-xs text-slate-400">
-                          ({product.reviews} đánh giá)
-                        </span>
-                      </div>
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="flex flex-col">

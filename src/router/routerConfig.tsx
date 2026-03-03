@@ -21,6 +21,10 @@ import AdminCategoryManagementPage from '../pages/admin/AdminCategoryManagementP
 import AdminCustomerManagementPage from '../pages/admin/AdminCustomerManagementPage'
 import AdminOrderManagementPage from '../pages/admin/AdminOrderManagementPage'
 import AdminOrderDetailPage from '../pages/admin/AdminOrderDetailPage'
+import AdminNewsManagementPage from '../pages/admin/AdminNewsManagementPage'
+import AdminNewsDetailPage from '../pages/admin/AdminNewsDetailPage'
+import AdminNewsCreatePage from '../pages/admin/AdminNewsCreatePage'
+import AdminNewsEditPage from '../pages/admin/AdminNewsEditPage'
 import PublicLayout from '../layouts/PublicLayout'
 import AdminLayout from '../layouts/AdminLayout'
 import BlogListPage from '../pages/public/BlogListPage'
@@ -35,7 +39,7 @@ export function AppRouter() {
       <Route path="/" element={<PublicLayout />}>
         <Route index element={<HomePage />} />
         <Route path="products" element={<AllProducts />} />
-        <Route path="products/den-sac-led" element={<ProductDetail />} />
+        <Route path="products/:id" element={<ProductDetail />} />
         <Route path="promotions" element={<PromotionPage />} />
         <Route path="support" element={<SupportPage />} />
         <Route path="login" element={<LoginPage />} />
@@ -64,6 +68,10 @@ export function AppRouter() {
         <Route path="customers" element={<AdminCustomerManagementPage />} />
         <Route path="orders" element={<AdminOrderManagementPage />} />
         <Route path="orders/:id" element={<AdminOrderDetailPage />} />
+        <Route path="blog" element={<AdminNewsManagementPage />} />
+        <Route path="blog/new" element={<AdminNewsCreatePage />} />
+        <Route path="blog/:id/edit" element={<AdminNewsEditPage />} />
+        <Route path="blog/:id" element={<AdminNewsDetailPage />} />
         <Route path="change-password" element={<AdminChangePasswordPage />} />
         <Route path="my-profile" element={<AdminMyProfilePage />} />
         {/* Có thể thêm các trang admin khác tại đây */}

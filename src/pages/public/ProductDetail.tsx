@@ -1,20 +1,77 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect, useCallback } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { Button } from 'antd'
+import { API_BASE_URL } from '../../config/env'
+
+const TOKEN_KEY = 'auth_token'
+
+interface ProductDetailApi {
+  id: number
+  name: string
+  label: string | null
+  description: string | null
+  imageUrl: string
+  price: number
+  stockQuantity: number
+  categoryId: number
+  categoryName: string
+  createdAt: string
+}
 
 /*
- * Trang chi tiết sản phẩm với gallery, thông tin, specs và reviews
+ * Trang chi tiết sản phẩm – GET /api/admin/products/:id
  */
 function ProductDetail() {
+  const { id } = useParams<{ id: string }>()
   const [selectedImage, setSelectedImage] = useState(0)
   const [quantity, setQuantity] = useState(1)
+  const [product, setProduct] = useState<ProductDetailApi | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const images = [
-    'https://cdn.gumic.vn/storage/gumicvn/58458/4od39taq.jpg',
-    'https://rangdong.com.vn/uploads/product/Den-LED/Den-ngu/DN02_LS-65x65-0.3W/dn-ls-65x65-0-3w-1.jpg',
-    'https://bandodien.com/images/stories/virtuemart/product/RD%20RL-22.LED-rang-dong-den-led-cam-ung.png',
-    'https://stacom.vn/wp-content/uploads/2022/04/CRT344.jpg',
-  ]
+  const fetchProduct = useCallback(async () => {
+    if (!id) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError('')
+    const token = localStorage.getItem(TOKEN_KEY)
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/products/${id}`, {
+        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data) {
+        setError('Không tải được thông tin sản phẩm.')
+        setProduct(null)
+        return
+      }
+      setProduct({
+        id: data.id,
+        name: data.name ?? '-',
+        label: data.label,
+        description: data.description,
+        imageUrl: data.imageUrl || '',
+        price: Number(data.price) || 0,
+        stockQuantity: Number(data.stockQuantity) || 0,
+        categoryId: data.categoryId,
+        categoryName: data.categoryName ?? '',
+        createdAt: data.createdAt ?? '',
+      })
+    } catch {
+      setError('Lỗi kết nối. Vui lòng thử lại.')
+      setProduct(null)
+    } finally {
+      setLoading(false)
+    }
+  }, [id])
+
+  useEffect(() => {
+    fetchProduct()
+  }, [fetchProduct])
+
+  const images = product?.imageUrl ? [product.imageUrl] : []
 
   const reviews = [
     {
@@ -59,6 +116,31 @@ function ProductDetail() {
     )
   }
 
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-[1200px] px-4 py-8 lg:px-10">
+        <div className="flex min-h-[320px] items-center justify-center text-slate-500">
+          Đang tải sản phẩm...
+        </div>
+      </main>
+    )
+  }
+
+  if (error || !product) {
+    return (
+      <main className="mx-auto max-w-[1200px] px-4 py-8 lg:px-10">
+        <nav className="mb-6 flex items-center gap-2 text-sm text-slate-500">
+          <Link to="/" className="hover:text-primary">Trang chủ</Link>
+          <span className="material-symbols-outlined text-xs">chevron_right</span>
+          <Link to="/products" className="hover:text-primary">Sản phẩm</Link>
+        </nav>
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">
+          {error || 'Không tìm thấy sản phẩm.'}
+        </div>
+      </main>
+    )
+  }
+
   return (
     <main className="mx-auto max-w-[1200px] px-4 py-8 lg:px-10">
       {/* Breadcrumb */}
@@ -72,7 +154,11 @@ function ProductDetail() {
         </Link>
         <span className="material-symbols-outlined text-xs">chevron_right</span>
         <span className="font-medium text-slate-900">
-          Đèn bàn LED
+          {product.categoryName || 'Sản phẩm'}
+        </span>
+        <span className="material-symbols-outlined text-xs">chevron_right</span>
+        <span className="font-medium text-slate-900 line-clamp-1">
+          {product.name}
         </span>
       </nav>
 
@@ -83,96 +169,77 @@ function ProductDetail() {
           {/* Main Image */}
           <div className="aspect-square overflow-hidden rounded-2xl border border-slate-100 bg-white">
             <img
-              alt="Đèn bàn LED - Hình chính"
+              alt={product.name}
               className="h-full w-full object-cover"
-              src={images[selectedImage]}
+              src={images[selectedImage] || product.imageUrl}
             />
           </div>
           {/* Thumbnails */}
-          <div className="grid grid-cols-4 gap-4">
-            {images.map((img, index) => (
-              <button
-                key={index}
-                onClick={() => setSelectedImage(index)}
-                className={`aspect-square overflow-hidden rounded-lg border-2 bg-white transition-colors ${selectedImage === index
-                  ? 'border-primary'
-                  : 'border-slate-100 hover:border-primary'
-                  }`}
-              >
-                <img
-                  alt={`Hình thu nhỏ ${index + 1}`}
-                  className={`h-full w-full object-cover ${selectedImage !== index ? 'opacity-60' : ''
+          {images.length > 0 && (
+            <div className="grid grid-cols-4 gap-4">
+              {images.map((img, index) => (
+                <button
+                  key={index}
+                  onClick={() => setSelectedImage(index)}
+                  className={`aspect-square overflow-hidden rounded-lg border-2 bg-white transition-colors ${selectedImage === index
+                    ? 'border-primary'
+                    : 'border-slate-100 hover:border-primary'
                     }`}
-                  src={img}
-                />
-              </button>
-            ))}
-          </div>
+                >
+                  <img
+                    alt={`Hình thu nhỏ ${index + 1}`}
+                    className={`h-full w-full object-cover ${selectedImage !== index ? 'opacity-60' : ''
+                      }`}
+                    src={img}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Product Info */}
         <div className="flex w-full flex-col gap-6 lg:w-2/5">
           <div>
-            <p className="mb-2 text-sm font-bold uppercase tracking-widest text-primary">
-              Điện dân dụng • Chiếu sáng
-            </p>
+            {product.categoryName && (
+              <p className="mb-2 text-sm font-bold uppercase tracking-widest text-primary">
+                {product.categoryName}
+              </p>
+            )}
             <h1 className="text-3xl font-black leading-tight text-[#111418] lg:text-4xl">
-              Đèn bàn chống cận LED (ánh sáng dịu, tiết kiệm điện)
+              {product.name}
             </h1>
           </div>
 
-          {/* Rating */}
-          <div className="flex items-center gap-4">
-            {renderStars(5)}
-            <span className="text-sm font-medium text-slate-500">
-              (4.9 / 5.0 - 312 đánh giá)
-            </span>
-          </div>
+          {/* Label */}
+          {product.label && (
+            <div>
+              <span className="rounded bg-primary px-2 py-1 text-xs font-bold text-white">
+                {product.label}
+              </span>
+            </div>
+          )}
 
           {/* Price */}
           <div className="flex items-baseline gap-4">
             <span className="text-4xl font-black text-primary">
-              {formatPrice(249000)} VNĐ
-            </span>
-            <span className="text-xl text-slate-400 line-through">
-              {formatPrice(299000)} VNĐ
-            </span>
-            <span className="rounded bg-red-500 px-2 py-1 text-xs font-bold text-white">
-              -17% OFF
+              {formatPrice(product.price)} VNĐ
             </span>
           </div>
 
-          {/* Key Features */}
-          <div className="space-y-4 border-y border-slate-100 py-6">
-            <h4 className="text-sm font-bold text-slate-900">
-              Tính năng nổi bật:
-            </h4>
-            <ul className="space-y-3">
-              <li className="flex items-center gap-3 text-sm text-slate-600">
-                <span className="material-symbols-outlined text-xl text-primary">
-                  check_circle
-                </span>
-                Ánh sáng dịu, hạn chế chói mắt khi học tập
-              </li>
-              <li className="flex items-center gap-3 text-sm text-slate-600">
-                <span className="material-symbols-outlined text-xl text-primary">
-                  check_circle
-                </span>
-                3 mức độ sáng, chỉnh góc linh hoạt
-              </li>
-              <li className="flex items-center gap-3 text-sm text-slate-600">
-                <span className="material-symbols-outlined text-xl text-primary">
-                  check_circle
-                </span>
-                Tiết kiệm điện, dùng an toàn cho trẻ em
-              </li>
-              <li className="flex items-center gap-3 text-sm text-slate-600">
-                <span className="material-symbols-outlined text-xl text-primary">
-                  check_circle
-                </span>
-                Thiết kế gọn gàng, phù hợp bàn học/bàn làm việc
-              </li>
-            </ul>
+          {/* Description */}
+          {product.description && (
+            <div className="space-y-2 border-y border-slate-100 py-6">
+              <h4 className="text-sm font-bold text-slate-900">Mô tả:</h4>
+              <p className="text-sm leading-relaxed text-slate-600 whitespace-pre-line">
+                {product.description}
+              </p>
+            </div>
+          )}
+
+          {/* Stock */}
+          <div className="text-sm text-slate-500">
+            Còn lại: <span className="font-semibold text-slate-700">{product.stockQuantity}</span> sản phẩm
           </div>
 
           {/* Quantity & Actions */}
@@ -199,8 +266,9 @@ function ProductDetail() {
                     aria-label="Số lượng"
                   />
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="px-4 transition-colors hover:bg-slate-50"
+                    onClick={() => setQuantity(Math.min(product.stockQuantity, quantity + 1))}
+                    className="px-4 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                    disabled={quantity >= product.stockQuantity}
                   >
                     <span className="material-symbols-outlined text-sm">add</span>
                   </button>
@@ -253,44 +321,34 @@ function ProductDetail() {
       {/* Technical Specifications */}
       <section className="mb-20 border-t border-slate-100 pt-16">
         <h2 className="mb-8 text-2xl font-bold">
-          Thông số kỹ thuật
+          Thông tin sản phẩm
         </h2>
         <div className="grid grid-cols-1 gap-x-12 gap-y-2 md:grid-cols-2">
           <div className="divide-y divide-slate-100">
             <div className="flex justify-between py-4">
               <span className="text-sm text-slate-500">Mã sản phẩm</span>
-              <span className="text-sm font-medium">DB-LED-01</span>
+              <span className="text-sm font-medium">#{product.id}</span>
             </div>
             <div className="flex justify-between py-4">
-              <span className="text-sm text-slate-500">Công suất</span>
-              <span className="text-sm font-medium">5W - 7W</span>
+              <span className="text-sm text-slate-500">Danh mục</span>
+              <span className="text-sm font-medium">{product.categoryName}</span>
             </div>
             <div className="flex justify-between py-4">
-              <span className="text-sm text-slate-500">Nhiệt màu</span>
-              <span className="text-sm font-medium">Trắng/Vàng (3 mức)</span>
-            </div>
-            <div className="flex justify-between py-4">
-              <span className="text-sm text-slate-500">Nguồn</span>
-              <span className="text-sm font-medium">USB / Adapter 5V</span>
+              <span className="text-sm text-slate-500">Tồn kho</span>
+              <span className="text-sm font-medium">{product.stockQuantity}</span>
             </div>
           </div>
           <div className="divide-y divide-slate-100">
             <div className="flex justify-between py-4">
-              <span className="text-sm text-slate-500">Chất liệu</span>
-              <span className="text-sm font-medium">Nhựa ABS + hợp kim</span>
+              <span className="text-sm text-slate-500">Giá</span>
+              <span className="text-sm font-medium">{formatPrice(product.price)} VNĐ</span>
             </div>
-            <div className="flex justify-between py-4">
-              <span className="text-sm text-slate-500">Điều chỉnh</span>
-              <span className="text-sm font-medium">Gập/ xoay linh hoạt</span>
-            </div>
-            <div className="flex justify-between py-4">
-              <span className="text-sm text-slate-500">Chỉ số hoàn màu (CRI)</span>
-              <span className="text-sm font-medium">≥ 80</span>
-            </div>
-            <div className="flex justify-between py-4">
-              <span className="text-sm text-slate-500">Kích thước</span>
-              <span className="text-sm font-medium">~ 35cm (cao)</span>
-            </div>
+            {product.label && (
+              <div className="flex justify-between py-4">
+                <span className="text-sm text-slate-500">Nhãn</span>
+                <span className="text-sm font-medium">{product.label}</span>
+              </div>
+            )}
           </div>
         </div>
       </section>

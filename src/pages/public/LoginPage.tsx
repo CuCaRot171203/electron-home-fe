@@ -1,14 +1,71 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button, Checkbox, Input } from 'antd'
 import { MailOutlined, LockOutlined, EyeOutlined, EyeInvisibleOutlined } from '@ant-design/icons'
+import { API_BASE_URL } from '../../config/env'
+
+const TOKEN_KEY = 'auth_token'
+
+function getRoleFromToken(token: string): string | null {
+    try {
+        const payload = token.split('.')[1]
+        const decoded = JSON.parse(
+            atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
+        )
+        return (
+            decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ??
+            decoded.role ??
+            null
+        )
+    } catch {
+        return null
+    }
+}
 
 /*
  * Trang đăng nhập với form email/password và đăng nhập bằng Google/Apple
  */
 function LoginPage() {
-    const [showPassword, setShowPassword] = useState(false)
+    const navigate = useNavigate()
+    const [email, setEmail] = useState('')
+    const [password, setPassword] = useState('')
     const [rememberMe, setRememberMe] = useState(false)
+    const [loading, setLoading] = useState(false)
+    const [error, setError] = useState('')
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setError('')
+        setLoading(true)
+        try {
+            const res = await fetch(`${API_BASE_URL}/Auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password }),
+            })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok) {
+                setError(data.message || 'Đăng nhập thất bại. Vui lòng kiểm tra email và mật khẩu.')
+                return
+            }
+            const token = data.token
+            if (!token) {
+                setError('Phản hồi không hợp lệ từ máy chủ.')
+                return
+            }
+            localStorage.setItem(TOKEN_KEY, token)
+            const role = getRoleFromToken(token)
+            if (role === 'Admin') {
+                navigate('/admin/dashboard')
+            } else {
+                navigate('/')
+            }
+        } catch {
+            setError('Lỗi kết nối. Vui lòng thử lại sau.')
+        } finally {
+            setLoading(false)
+        }
+    }
 
     return (
         <main className="flex min-h-screen flex-grow items-center justify-center px-4 py-12 lg:py-20">
@@ -28,7 +85,12 @@ function LoginPage() {
                     </div>
 
                     {/* Login Form */}
-                    <form className="space-y-6" method="POST">
+                    <form className="space-y-6" onSubmit={handleSubmit}>
+                        {error && (
+                            <div className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+                                {error}
+                            </div>
+                        )}
                         {/* Email */}
                         <div className="space-y-2">
                             <label
@@ -44,7 +106,10 @@ function LoginPage() {
                                     name="email"
                                     type="email"
                                     placeholder="name@example.com"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
                                     required
+                                    disabled={loading}
                                     className="h-12 rounded-xl border-none bg-[#f0f2f4] pl-10 pr-4 text-sm transition-all focus:ring-2 focus:ring-primary"
                                 />
                             </div>
@@ -72,7 +137,10 @@ function LoginPage() {
                                     id="password"
                                     name="password"
                                     placeholder="Nhập mật khẩu của bạn"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
                                     required
+                                    disabled={loading}
                                     className="h-12 rounded-xl border-none bg-[#f0f2f4] pl-10 pr-12 text-sm transition-all focus:ring-2 focus:ring-primary"
                                     iconRender={(visible) =>
                                         visible ? (
@@ -104,14 +172,18 @@ function LoginPage() {
                         <Button
                             type="primary"
                             htmlType="submit"
+                            loading={loading}
+                            disabled={loading}
                             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-lg font-bold shadow-lg shadow-primary/20 transition-all hover:bg-blue-600"
                             icon={
-                                <span className="material-symbols-outlined text-xl">
-                                    arrow_forward
-                                </span>
+                                !loading && (
+                                    <span className="material-symbols-outlined text-xl">
+                                        arrow_forward
+                                    </span>
+                                )
                             }
                         >
-                            Đăng nhập
+                            {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
                         </Button>
                     </form>
 
